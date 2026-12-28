@@ -11,7 +11,7 @@
     <AndroidPackageFormats>apk</AndroidPackageFormats>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia.Android" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Android" Version="12.2.2" />
     <ProjectReference Include="../Streetpass.App/Streetpass.App.csproj" />
   </ItemGroup>
 </Project>
