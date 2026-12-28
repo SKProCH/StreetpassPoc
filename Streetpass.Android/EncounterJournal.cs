@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Android.Util;
 using Streetpass.App;
 
 namespace Streetpass.Android;
@@ -17,7 +18,8 @@ internal sealed class EncounterJournal
         try
         {
             using var stream = File.OpenRead(path);
-            entries = JsonSerializer.Deserialize(stream, JournalJson.Default.ListEncounter) ?? [];
+            var loaded = JsonSerializer.Deserialize(stream, JournalJson.Default.ListEncounter) ?? [];
+            entries = loaded.Where(e => DeviceIdCodec.IsValid(e.Id)).ToList();
         }
         catch (FileNotFoundException)
         {
@@ -26,7 +28,7 @@ internal sealed class EncounterJournal
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             Error = "Could not read the encounter journal";
-            global::Android.Util.Log.Warn("Streetpass", ex.ToString());
+            Log.Warn("Streetpass", ex.ToString());
         }
     }
 
@@ -53,6 +55,7 @@ internal sealed class EncounterJournal
                 JsonSerializer.Serialize(stream, next, JournalJson.Default.ListEncounter);
                 stream.Flush(flushToDisk: true);
             }
+
             File.Move(temporary, path, overwrite: true);
             entries = next;
             Error = null;
@@ -60,7 +63,7 @@ internal sealed class EncounterJournal
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Error = "Could not save the encounter";
-            global::Android.Util.Log.Warn("Streetpass", ex.ToString());
+            Log.Warn("Streetpass", ex.ToString());
         }
 
         return true;

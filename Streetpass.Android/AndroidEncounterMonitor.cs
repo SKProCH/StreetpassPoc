@@ -1,7 +1,8 @@
+using Android;
 using Android.Content;
-using Android.Content.PM;
 using Android.OS;
 using Android.Provider;
+using Java.Lang;
 using Streetpass.App;
 using Application = Android.App.Application;
 using Permission = Android.Content.PM.Permission;
@@ -13,16 +14,16 @@ internal sealed class AndroidEncounterMonitor : IEncounterMonitor
 {
     internal static readonly string[] BluetoothPermissions =
     [
-        global::Android.Manifest.Permission.BluetoothScan,
-        global::Android.Manifest.Permission.BluetoothAdvertise,
-        global::Android.Manifest.Permission.BluetoothConnect
+        Manifest.Permission.BluetoothScan,
+        Manifest.Permission.BluetoothAdvertise,
+        Manifest.Permission.BluetoothConnect
     ];
 
     private static AndroidEncounterMonitor? instance;
     private readonly Context context;
-    private readonly ISharedPreferences preferences;
     private readonly EncounterJournal journal;
     private readonly PowerManager power;
+    private readonly ISharedPreferences preferences;
     private string status = "Off";
 
     private AndroidEncounterMonitor(Context context)
@@ -31,22 +32,53 @@ internal sealed class AndroidEncounterMonitor : IEncounterMonitor
         preferences = context.GetSharedPreferences("streetpass", FileCreationMode.Private)!;
         power = (PowerManager)context.GetSystemService(Context.PowerService)!;
         journal = new EncounterJournal(Path.Combine(context.FilesDir!.AbsolutePath, "encounters.json"));
+        var storedId = preferences.GetString("deviceId", null);
+        if (!DeviceIdCodec.IsValid(storedId))
+        {
+            var suffix = storedId is { Length: >= DeviceIdCodec.SuffixLength }
+                ? storedId[^DeviceIdCodec.SuffixLength..]
+                : null;
+            var initialId = DeviceIdCodec.GenerateRandomId(suffix);
+            preferences.Edit()!.PutString("deviceId", initialId)!.Commit();
+        }
+
         if (Enabled)
             status = "Background service is not running";
     }
 
-    internal static AndroidEncounterMonitor Get(Context _) => instance ??= new(Application.Context);
-
     internal MainActivity? Activity { get; set; }
     internal bool ServiceRunning { get; set; }
+
     internal bool HasBluetoothPermissions => Array.TrueForAll(BluetoothPermissions,
         permission => context.CheckSelfPermission(permission) == Permission.Granted);
 
     public bool Enabled => preferences.GetBoolean("enabled", false);
     public string Status => journal.Error is { } error ? $"{status}\n{error}" : status;
+
     public string BatteryStatus => power.IsIgnoringBatteryOptimizations(context.PackageName!)
         ? "Battery optimization is disabled"
         : "Battery optimization is enabled";
+
+    public string DeviceId
+    {
+        get => preferences.GetString("deviceId", "")!;
+        set
+        {
+            var id = value.Trim().ToUpperInvariant();
+            if (!DeviceIdCodec.IsValid(id) || id == DeviceId)
+                return;
+
+            preferences.Edit()!.PutString("deviceId", id)!.Commit();
+            if (Enabled)
+            {
+                context.StopService(new Intent(context, typeof(EncounterService)));
+                TryStart();
+            }
+
+            Refresh();
+        }
+    }
+
     public IReadOnlyList<Encounter> Encounters => journal.Entries;
     public event Action? Changed;
 
@@ -72,6 +104,18 @@ internal sealed class AndroidEncounterMonitor : IEncounterMonitor
         Activity?.RequestNotificationsIfNeeded();
     }
 
+    public void OpenBatterySettings()
+    {
+        context.StartActivity(
+            new Intent(Settings.ActionIgnoreBatteryOptimizationSettings)
+                .SetFlags(ActivityFlags.NewTask));
+    }
+
+    internal static AndroidEncounterMonitor Get(Context _)
+    {
+        return instance ??= new AndroidEncounterMonitor(Application.Context);
+    }
+
     internal void TryStart()
     {
         if (!Enabled)
@@ -88,18 +132,15 @@ internal sealed class AndroidEncounterMonitor : IEncounterMonitor
             if (!ServiceRunning)
                 SetStatus("Starting…");
         }
-        catch (Java.Lang.IllegalStateException)
+        catch (IllegalStateException)
         {
             SetStatus("Android did not allow background startup");
         }
-        catch (Java.Lang.SecurityException)
+        catch (SecurityException)
         {
             SetStatus("Background service permission is missing");
         }
     }
-
-    public void OpenBatterySettings() => context.StartActivity(new Intent(Settings.ActionIgnoreBatteryOptimizationSettings)
-        .SetFlags(ActivityFlags.NewTask));
 
     internal void SetStatus(string value)
     {

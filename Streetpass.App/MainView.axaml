@@ -3,26 +3,40 @@
              xmlns:app="using:Streetpass.App"
              x:Class="Streetpass.App.MainView"
              x:DataType="app:MainViewModel">
-  <Grid RowDefinitions="Auto,*" Margin="16" RowSpacing="12">
-    <StackPanel Spacing="8">
-      <TextBlock Text="StreetPass" FontSize="24" FontWeight="SemiBold" />
-      <ToggleSwitch Content="Background Discovery"
-                    IsChecked="{Binding Enabled, Mode=OneWay}"
-                    Command="{Binding ToggleCommand}" />
-      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
-      <TextBlock Text="{Binding BatteryStatus}" TextWrapping="Wrap" />
-      <Button Content="Battery Settings" Command="{Binding OpenBatterySettingsCommand}" />
-      <TextBlock Text="Encounters" FontSize="18" FontWeight="SemiBold" />
-    </StackPanel>
-    <ListBox Grid.Row="1" ItemsSource="{Binding Encounters}" SelectionMode="Single">
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="app:Encounter">
-          <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock Text="{Binding SeenAt.LocalDateTime, StringFormat='{}{0:dd.MM HH:mm:ss}'}" />
-            <TextBlock Text="{Binding Id}" />
-          </StackPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
-  </Grid>
+    <Grid RowDefinitions="Auto,*" Margin="16" RowSpacing="12">
+        <StackPanel Spacing="8">
+            <TextBlock Text="StreetPass" FontSize="24" FontWeight="SemiBold" />
+            <ToggleSwitch Content="Background Discovery"
+                          IsChecked="{Binding Enabled, Mode=OneWay}"
+                          Command="{Binding ToggleCommand}" />
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+            <TextBlock Text="Device ID:" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="120,Auto,Auto" ColumnSpacing="8">
+                <TextBox x:Name="DeviceIdPrefixInput"
+                         Text="{Binding DeviceIdPrefix, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         MaxLength="9"
+                         VerticalAlignment="Center"
+                         TextInputOptions.ContentType="Password"
+                         TextInputOptions.ShowSuggestions="False"
+                         TextInputOptions.AutoCapitalization="False"
+                         TextInputOptions.IsSensitive="True" />
+                <TextBlock Grid.Column="1" Text="{Binding DeviceIdSuffix, StringFormat='-{0}'}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="2" Content="Save Device ID" Command="{Binding SaveDeviceIdCommand}" />
+            </Grid>
+            <TextBlock Text="{Binding BatteryStatus}" TextWrapping="Wrap" />
+            <Button Content="Battery Settings" Command="{Binding OpenBatterySettingsCommand}" />
+            <TextBlock Text="Encounters" FontSize="18" FontWeight="SemiBold" />
+        </StackPanel>
+        <ListBox Grid.Row="1" ItemsSource="{Binding Encounters}" SelectionMode="Single">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="app:Encounter">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{Binding SeenAt.LocalDateTime, StringFormat='{}{0:dd.MM HH:mm:ss}'}" />
+                        <TextBlock Text="{Binding DisplayId}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
 </UserControl>
