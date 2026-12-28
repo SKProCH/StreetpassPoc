@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Streetpass.Android/Streetpass.Android.csproj" />
+  <Project Path="Streetpass.App/Streetpass.App.csproj" />
+</Solution>
